@@ -288,10 +288,12 @@ ls -lh /media/removable_disk/Meta.KEY
 
 **Mục đích:** Cùng file và password → bản mã khác nhau mỗi lần
 
-**Các bước:**
-1. Tạo 2 volume riêng biệt
-2. Import cùng 1 file vào cả 2 với cùng mật khẩu
-3. So sánh dữ liệu mã hóa trong Data Area
+**Các bước (sử dụng CLI):**
+1. Import một file test nhỏ (VD: `test.txt`) với mật khẩu `abc123`
+2. Chọn menu **3. Export tập tin**, nhập tên `test.txt`, chọn **y** khi được hỏi "Xuất bản mã (Raw Ciphertext)". Lưu file xuất ra thành `raw1.bin`.
+3. Chọn menu **4. Đổi mật khẩu tập tin**, đổi mật khẩu `test.txt` từ `abc123` thành `abc123` (hoặc mật khẩu mới). Hệ thống sẽ sinh IV mới và mã hóa lại với random padding mới.
+4. Lặp lại bước 2, xuất bản mã (Raw Ciphertext) và lưu thành `raw2.bin`.
+5. So sánh kích thước và nội dung của `raw1.bin` và `raw2.bin` (ví dụ dùng lệnh `ls -l` và `cmp` trên Linux).
 
 **Hoặc kiểm tra bằng script:**
 ```python
