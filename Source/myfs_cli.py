@@ -272,13 +272,20 @@ def volume_loop(dri_path, key_path, password):
                     continue
                 
                 file_pw = None
+                raw_export = False
+                
                 if file_info['type'] == 'encrypted':
-                    file_pw = get_input("  Mật khẩu file: ", password=True)
+                    raw_choice = input("  Xuất bản mã (Raw Ciphertext) không cần mật khẩu? (y/N): ").strip().lower()
+                    if raw_choice == 'y':
+                        raw_export = True
+                        print("  📌 Sẽ xuất file dưới dạng mã hóa gốc.")
+                    else:
+                        file_pw = get_input("  Mật khẩu file: ", password=True)
                 
                 dest = input("  Đường dẫn đích (Enter = vị trí gốc): ").strip()
                 dest = dest if dest else None
                 
-                export_file(dri_path, key_path, password, filename, file_pw, dest)
+                export_file(dri_path, key_path, password, filename, file_pw, dest, raw_export=raw_export)
             
             elif choice == '4':
                 # B4: Đặt/Đổi mật khẩu file

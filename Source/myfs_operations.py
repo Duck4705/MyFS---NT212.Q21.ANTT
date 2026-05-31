@@ -633,7 +633,7 @@ def import_file(dri_path, key_path, volume_password, source_path, file_password=
 # B6: EXPORT - Xuất file từ MyFS
 # ============================================================
 
-def export_file(dri_path, key_path, volume_password, filename, file_password=None, dest_path=None):
+def export_file(dri_path, key_path, volume_password, filename, file_password=None, dest_path=None, raw_export=False):
     """
     Export (xuất) một tập tin từ MyFS ra bên ngoài.
     
@@ -641,7 +641,7 @@ def export_file(dri_path, key_path, volume_password, filename, file_password=Non
     1. Tìm metadata của file
     2. Đọc chuỗi block từ FAT
     3. Đọc dữ liệu từ Data Area
-    4. Giải mã (nếu file quan trọng)
+    4. Giải mã (nếu file quan trọng và không chọn raw_export)
     5. Kiểm tra toàn vẹn (hash)
     6. Ghi file ra đĩa
     
@@ -652,6 +652,7 @@ def export_file(dri_path, key_path, volume_password, filename, file_password=Non
         filename (str): Tên file cần xuất
         file_password (str): Mật khẩu file (cho file mã hóa)
         dest_path (str): Đường dẫn đích (None = về thư mục gốc)
+        raw_export (bool): True để xuất bản mã gốc không giải mã
     Returns:
         str: Đường dẫn file đã xuất
     """
@@ -717,47 +718,35 @@ def export_file(dri_path, key_path, volume_password, filename, file_password=Non
     
     # Giải mã hoặc cắt dữ liệu
     if file_info['type'] == 'encrypted':
-        print("   🔓 Đang giải mã...")
-        
-        key_header = KeyHeader.unpack(open(key_path, 'rb').read(KeyHeader.SIZE))
-        file_key = derive_key(file_password, key_header.global_salt)
-        
-        # Cắt bỏ phần padding cuối block (zero bytes)
-        # Dữ liệu mã hóa nằm trong raw_data, cần xác định kích thước thực
-        # AES-256-CBC ciphertext luôn chia hết cho 16 bytes
-        # Ta cần tìm kích thước ciphertext thực tế
-        # Vì có random padding + PKCS7, ciphertext > original_size
-        # Ta giải mã toàn bộ rồi dùng original_size để cắt
-        
-        # Loại bỏ trailing zeros (phần padding block cuối)
-        # Ciphertext thực tế nằm trong raw_data, không bao gồm zero padding
-        # Tìm kích thước ciphertext thực bằng cách bỏ trailing zeros
-        # Nhưng ciphertext có thể chứa 0x00 hợp lệ, nên dùng cách khác:
-        # Ciphertext = ceil(original_size + random_pad + 4 + PKCS7) → chia hết cho 16
-        # Ta thử giải mã từ kích thước lớn nhất trước
-        
-        # Cắt raw_data về bội số gần nhất của AES_BLOCK_SIZE mà nhỏ hơn len(raw_data)
-        # và lớn hơn file_info['size']
+        # Cắt bỏ phần padding cuối block (zero bytes) để lấy ciphertext thực
         actual_cipher_len = len(raw_data)
-        # Loại bỏ trailing zero blocks
         while actual_cipher_len > AES_BLOCK_SIZE and raw_data[actual_cipher_len - AES_BLOCK_SIZE:actual_cipher_len] == b'\x00' * AES_BLOCK_SIZE:
             actual_cipher_len -= AES_BLOCK_SIZE
         
         ciphertext = raw_data[:actual_cipher_len]
         
-        try:
-            file_data = decrypt_aes256_cbc(
-                ciphertext, file_key, file_info['encryption_iv'], file_info['size']
-            )
-        except Exception as e:
-            raise ValueError(f"Giải mã thất bại (mật khẩu sai?): {e}")
-        
-        # Kiểm tra toàn vẹn
-        computed_hash = compute_data_hash(file_data)
-        if computed_hash != file_info['file_hash']:
-            raise ValueError("⚠️ Cảnh báo: Hash không khớp! File có thể đã bị thay đổi hoặc mật khẩu sai.")
-        
-        print("   ✅ Kiểm tra toàn vẹn: OK")
+        if raw_export:
+            print("   🔒 Đang xuất dữ liệu mã hóa gốc (Raw Ciphertext)...")
+            file_data = ciphertext
+        else:
+            print("   🔓 Đang giải mã...")
+            
+            key_header = KeyHeader.unpack(open(key_path, 'rb').read(KeyHeader.SIZE))
+            file_key = derive_key(file_password, key_header.global_salt)
+            
+            try:
+                file_data = decrypt_aes256_cbc(
+                    ciphertext, file_key, file_info['encryption_iv'], file_info['size']
+                )
+            except Exception as e:
+                raise ValueError(f"Giải mã thất bại (mật khẩu sai?): {e}")
+            
+            # Kiểm tra toàn vẹn
+            computed_hash = compute_data_hash(file_data)
+            if computed_hash != file_info['file_hash']:
+                raise ValueError("⚠️ Cảnh báo: Hash không khớp! File có thể đã bị thay đổi hoặc mật khẩu sai.")
+            
+            print("   ✅ Kiểm tra toàn vẹn: OK")
     else:
         # File plaintext: cắt đúng kích thước
         file_data = raw_data[:file_info['size']]
