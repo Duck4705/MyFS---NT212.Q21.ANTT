@@ -697,7 +697,7 @@ def export_file(dri_path, key_path, volume_password, filename, file_password=Non
         raise ValueError(f"{ERR_FILE_NOT_FOUND}: {filename}")
     
     # Kiểm tra mật khẩu file (nếu mã hóa)
-    if file_info['type'] == 'encrypted' and not file_password:
+    if file_info['type'] == 'encrypted' and not file_password and not raw_export:
         raise ValueError("File này được mã hóa, cần nhập mật khẩu file!")
     
     # Đọc chuỗi block từ FAT
